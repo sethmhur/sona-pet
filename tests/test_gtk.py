@@ -124,6 +124,96 @@ class GtkCase(unittest.TestCase):
         for row in rows:
             self.assertIsInstance(row, Gtk.ListBoxRow)
 
+    def test_other_lists_expose_names_to_screen_reader(self):
+        self.login()
+        self.app.store.add_student("Amy")
+        self.app.store.set_admin_password("teach")
+        self.app.admin = True
+        self.app.show_teacher()
+        pump()
+        view = self.app.current_view
+        self.assertIsInstance(view.rows, Gtk.ListBox)
+        self.assertTrue(view.rows.get_accessible().get_name())
+        edits = []
+        for row in view.rows.get_children():
+            self.assertIsInstance(row, Gtk.ListBoxRow)
+            self.assertTrue(row.get_accessible().get_name())
+            edit = find_button(row, "Edit")
+            self.assertIsNotNone(edit)
+            edits.append(edit.get_accessible().get_name())
+        self.assertGreater(len(edits), 1)
+        self.assertEqual(len(set(edits)), len(edits))
+        shapes = self.app.store.get_test("sample-shapes")
+        self.app.show_test_editor(shapes)
+        pump()
+        view = self.app.current_view
+        self.assertIsInstance(view.pool_box, Gtk.ListBox)
+        self.assertTrue(view.pool_box.get_accessible().get_name())
+        for row in view.pool_box.get_children():
+            self.assertIsInstance(row, Gtk.ListBoxRow)
+            self.assertTrue(row.get_accessible().get_name())
+        self.app.show_users()
+        pump()
+        view = self.app.current_view
+        self.assertIsInstance(view.rows, Gtk.ListBox)
+        self.assertTrue(view.rows.get_accessible().get_name())
+        deletes = []
+        for row in view.rows.get_children():
+            self.assertIsInstance(row, Gtk.ListBoxRow)
+            delete = find_button(row, "Delete")
+            self.assertIsNotNone(delete)
+            deletes.append(delete.get_accessible().get_name())
+        self.assertGreater(len(deletes), 1)
+        self.assertEqual(len(set(deletes)), len(deletes))
+        for name in ("Zed", "Amy"):
+            sess = session.create(self.app.store, shapes, name)
+            session.begin(self.app.store, sess)
+            session.finish(self.app.store, sess, shapes)
+        self.app.show_records()
+        pump()
+        view = self.app.current_view
+        self.assertIsInstance(view.rows, Gtk.ListBox)
+        self.assertTrue(view.rows.get_accessible().get_name())
+        details = []
+        for row in view.rows.get_children():
+            self.assertIsInstance(row, Gtk.ListBoxRow)
+            button = find_button(row, "Details")
+            self.assertIsNotNone(button)
+            details.append(button.get_accessible().get_name())
+        self.assertGreater(len(details), 1)
+        self.assertEqual(len(set(details)), len(details))
+        sess = session.create(self.app.store, shapes, "Zed")
+        session.begin(self.app.store, sess)
+        self.app.show_review(sess)
+        pump()
+        view = self.app.current_view
+        self.assertIsInstance(view.answer_list, Gtk.ListBox)
+        self.assertTrue(view.answer_list.get_accessible().get_name())
+        changes = []
+        for row in view.answer_list.get_children():
+            self.assertIsInstance(row, Gtk.ListBoxRow)
+            change = find_button(row, "Change")
+            self.assertIsNotNone(change)
+            changes.append(change.get_accessible().get_name())
+        self.assertGreater(len(changes), 1)
+        self.assertEqual(len(set(changes)), len(changes))
+        computer = self.app.store.get_test("sample-computer")
+        sess = session.create(self.app.store, computer, "Zed")
+        sess["order"] = [5]
+        session.begin(self.app.store, sess)
+        record = session.finish(self.app.store, sess, computer)
+        self.app.show_report(record)
+        pump()
+        view = self.app.current_view
+        self.assertIsInstance(view.result_list, Gtk.ListBox)
+        self.assertTrue(view.result_list.get_accessible().get_name())
+        for row in view.result_list.get_children():
+            self.assertIsInstance(row, Gtk.ListBoxRow)
+            self.assertTrue(row.get_accessible().get_name())
+        right = find_button(view, "Right")
+        self.assertIsNotNone(right)
+        self.assertIn("Mark question", right.get_accessible().get_name())
+
     def test_answer_widgets_round_trip(self):
         choice = {"type": "choice_letter", "weight": 1,
                   "choices": ["Aye", "Bee"], "correct_index": 1}
@@ -137,6 +227,11 @@ class GtkCase(unittest.TestCase):
         self.assertIsNone(widget.get_answer())
         widget.radios[1].set_active(True)
         self.assertEqual(widget.get_answer(), "false")
+        widget.destroy()
+        widget = gtk_widgets.AnswerWidget(choice, "Pick", None)
+        self.assertIsNone(widget.get_answer())
+        widget.radios[0].clicked()
+        self.assertEqual(widget.get_answer(), 0)
         widget.destroy()
         fill = {"type": "fill_blank"}
         widget = gtk_widgets.AnswerWidget(fill, "Type", None)
@@ -306,12 +401,12 @@ class GtkCase(unittest.TestCase):
         test = self.app.store.get_test("sample-shapes")
         out = os.path.join(self.tmp.name, "quiz.pdf")
         settings = Gtk.PrintSettings()
-        settings.set(Gtk.PRINT_SETTINGS_OUTPUT_FORMAT, "pdf")
+        settings.set(Gtk.PRINT_SETTINGS_OUTPUT_FILE_FORMAT, "pdf")
         settings.set(Gtk.PRINT_SETTINGS_OUTPUT_URI, "file://" + out)
         done = gtk_teacher.run_print(
             self.app.window, "test job",
             gtk_teacher.print_text_for_test(test), settings,
-            Gtk.PrintOperationAction.EXPORT)
+            Gtk.PrintOperationAction.EXPORT, export_path=out)
         pump()
         self.assertTrue(done)
         self.assertTrue(os.path.exists(out))

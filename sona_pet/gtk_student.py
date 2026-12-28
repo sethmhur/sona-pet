@@ -526,7 +526,9 @@ class ReviewView(Gtk.Box):
         self.add(Gtk.Label(label="End of test. Review your answers, "
                                  "or grade it.", xalign=0))
         test = app.store.get_test(sess["test_id"])
-        rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self.answer_list = Gtk.ListBox()
+        gtk_widgets.set_accessible_name(self.answer_list,
+                                        "Answers to review")
         order = sess.get("order", [])
         questions = test.get("questions", []) if test else []
         for index, pos in enumerate(order):
@@ -534,16 +536,24 @@ class ReviewView(Gtk.Box):
                 continue
             question = questions[pos]
             given = sess.get("answers", {}).get(str(pos))
-            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            inner = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
             text = "Q%d: %s\nYour answer: %s" % (
                 index + 1, question.get("text", ""),
                 models.answer_text(question, given))
-            row.pack_start(Gtk.Label(label=text, xalign=0), True, True, 0)
+            inner.pack_start(Gtk.Label(label=text, xalign=0), True, True, 0)
             change = Gtk.Button(label="Change")
             change.connect("clicked", self.on_change, index)
-            row.pack_start(change, False, False, 0)
-            rows.add(row)
-        self.add(gtk_widgets.scrolled(rows, min_height=260))
+            gtk_widgets.set_accessible_name(
+                change, "Change answer to question %d" % (index + 1))
+            inner.pack_start(change, False, False, 0)
+            row = Gtk.ListBoxRow()
+            row.add(inner)
+            gtk_widgets.set_accessible_name(
+                row, "Q%d: %s. Your answer: %s" % (
+                    index + 1, question.get("text", ""),
+                    models.answer_text(question, given)))
+            self.answer_list.add(row)
+        self.add(gtk_widgets.scrolled(self.answer_list, min_height=260))
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         grade = Gtk.Button(label="_Grade the test")
         grade.connect("clicked", self.on_grade)
@@ -591,17 +601,23 @@ class ReportView(Gtk.Box):
             summary.append("%d essay answer(s) wait for the teacher."
                            % waiting)
         self.add(Gtk.Label(label="\n".join(summary), xalign=0))
-        rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.result_list = Gtk.ListBox()
+        gtk_widgets.set_accessible_name(self.result_list,
+                                        "Question results")
         order = record.get("order") or list(range(len(questions)))
         answers = record.get("answers", {})
         manual = record.get("manual", {})
-        for pos in order:
+        for number, pos in enumerate(order, start=1):
             if pos >= len(questions):
                 continue
             question = questions[pos]
             if question.get("type") == "information":
-                rows.add(Gtk.Label(
+                item = Gtk.ListBoxRow()
+                item.add(Gtk.Label(
                     label="Info: %s" % question.get("text", ""), xalign=0))
+                gtk_widgets.set_accessible_name(
+                    item, "Info: %s" % question.get("text", ""))
+                self.result_list.add(item)
                 continue
             given = answers.get(pos, answers.get(str(pos)))
             mark = manual.get(pos, manual.get(str(pos)))
@@ -622,19 +638,32 @@ class ReportView(Gtk.Box):
             if extra:
                 lines.append("Explanation: %s" % extra)
             lines.append("Weight: %s" % question.get("weight", 1))
-            rows.add(Gtk.Label(label="\n".join(lines), xalign=0))
+            item = Gtk.ListBoxRow()
+            item.add(Gtk.Label(label="\n".join(lines), xalign=0))
+            gtk_widgets.set_accessible_name(
+                item, "Question %d: %s. Result: %s" % (
+                    number, question.get("text", ""), verdict))
+            self.result_list.add(item)
             if app.admin and question.get("type") == "essay":
-                grade_row = Gtk.Box(
+                grade_inner = Gtk.Box(
                     orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-                grade_row.add(Gtk.Label(label="Grade this essay:"))
+                grade_inner.add(Gtk.Label(label="Grade this essay:"))
                 right = Gtk.Button(label="Right")
                 wrong = Gtk.Button(label="Wrong")
                 right.connect("clicked", self.on_mark, pos, True)
                 wrong.connect("clicked", self.on_mark, pos, False)
-                grade_row.pack_start(right, False, False, 0)
-                grade_row.pack_start(wrong, False, False, 0)
-                rows.add(grade_row)
-        self.add(gtk_widgets.scrolled(rows, min_height=260))
+                gtk_widgets.set_accessible_name(
+                    right, "Mark question %d essay right" % number)
+                gtk_widgets.set_accessible_name(
+                    wrong, "Mark question %d essay wrong" % number)
+                grade_inner.pack_start(right, False, False, 0)
+                grade_inner.pack_start(wrong, False, False, 0)
+                grade_row = Gtk.ListBoxRow()
+                grade_row.add(grade_inner)
+                gtk_widgets.set_accessible_name(
+                    grade_row, "Grade the essay in question %d" % number)
+                self.result_list.add(grade_row)
+        self.add(gtk_widgets.scrolled(self.result_list, min_height=260))
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         mail = Gtk.Button(label="_Email these results")
         mail.connect("clicked", self.on_mail)

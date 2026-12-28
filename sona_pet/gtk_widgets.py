@@ -75,6 +75,9 @@ class AnswerWidget(Gtk.Box):
         qtype = question.get("type")
         self.add(Gtk.Label(label=prompt, xalign=0))
         self.radios = []
+        # A radio group always keeps one button active, so "no answer
+        # yet" needs its own hidden member holding the active state.
+        self._none = None
         self.entry = None
         self.textview = None
         self.combos = []
@@ -99,23 +102,27 @@ class AnswerWidget(Gtk.Box):
         elif qtype in ("matching_number", "matching_letter"):
             self._build_matching(question, saved)
 
+    def _new_group(self):
+        """A radio group whose active member starts out hidden."""
+        self._none = Gtk.RadioButton()
+        self._none.set_can_focus(False)
+        return self._none
+
     def _build_choice(self, question, saved):
         style = models.question_style(question)
         frame = Gtk.Frame(label="Answers")
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        group = None
+        group = self._new_group()
         for pos, choice in enumerate(question.get("choices", [])):
             tag = models.label_for(pos, style)
             radio = Gtk.RadioButton.new_with_mnemonic_from_widget(
                 group, "_%s. %s" % (tag, choice))
-            group = group or radio
             if saved == pos:
                 radio.set_active(True)
             self.radios.append(radio)
             box.pack_start(radio, False, False, 0)
         if saved is None:
-            for radio in self.radios:
-                radio.set_active(False)
+            self._none.set_active(True)
         frame.add(box)
         self.add(frame)
 
@@ -123,16 +130,17 @@ class AnswerWidget(Gtk.Box):
         picked = models.answer_text(question, saved)
         frame = Gtk.Frame(label="Answers")
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        first = Gtk.RadioButton.new_with_mnemonic(None, "_True")
-        second = Gtk.RadioButton.new_with_mnemonic_from_widget(first,
-                                                               "_False")
+        group = self._new_group()
+        first = Gtk.RadioButton.new_with_mnemonic_from_widget(
+            group, "_True")
+        second = Gtk.RadioButton.new_with_mnemonic_from_widget(
+            first, "_False")
         if picked == "True":
             first.set_active(True)
         elif picked == "False":
             second.set_active(True)
         else:
-            first.set_active(False)
-            second.set_active(False)
+            self._none.set_active(True)
         self.radios = [first, second]
         box.pack_start(first, False, False, 0)
         box.pack_start(second, False, False, 0)

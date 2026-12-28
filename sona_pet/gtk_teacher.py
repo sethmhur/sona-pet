@@ -163,7 +163,8 @@ class TeacherView(Gtk.Box):
         self.app = app
         self.set_border_width(12)
         self.add(Gtk.Label(label="Teacher area", xalign=0))
-        self.rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self.rows = Gtk.ListBox()
+        gtk_widgets.set_accessible_name(self.rows, "Tests")
         self.add(gtk_widgets.scrolled(self.rows, min_height=220))
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         new = Gtk.Button(label="_New test")
@@ -188,26 +189,39 @@ class TeacherView(Gtk.Box):
         if not tests:
             self.rows.add(Gtk.Label(label="No tests yet.", xalign=0))
         for test in tests:
+            title = test.get("title", "")
             frame = Gtk.Frame(label="%s (%s, %s order, %d questions)" % (
-                test.get("title", ""), test.get("presentation", ""),
+                title, test.get("presentation", ""),
                 test.get("sequence", ""),
                 len(test.get("questions", []))))
-            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-            row.set_border_width(6)
+            inner = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            inner.set_border_width(6)
             edit = Gtk.Button(label="_Edit")
             edit.connect("clicked", self.on_edit, test["id"])
+            gtk_widgets.set_accessible_name(edit, "Edit %s" % title)
             validate = Gtk.Button(label="_Validate")
             validate.connect("clicked", self.on_validate, test["id"])
+            gtk_widgets.set_accessible_name(validate, "Validate %s" % title)
             printer = Gtk.Button(label="_Print")
             printer.connect("clicked", self.on_print, test["id"])
+            gtk_widgets.set_accessible_name(printer, "Print %s" % title)
             export = Gtk.Button(label="E_xport")
             export.connect("clicked", self.on_export, test["id"])
+            gtk_widgets.set_accessible_name(export, "Export %s" % title)
             delete = Gtk.Button(label="_Delete")
             delete.connect("clicked", self.on_delete, test["id"])
+            gtk_widgets.set_accessible_name(delete, "Delete %s" % title)
             for widget in (edit, validate, printer, export, delete):
-                row.pack_start(widget, False, False, 0)
-            frame.add(row)
-            self.rows.add(frame)
+                inner.pack_start(widget, False, False, 0)
+            frame.add(inner)
+            row = Gtk.ListBoxRow()
+            row.add(frame)
+            gtk_widgets.set_accessible_name(
+                row, "%s, %s, %s order, %d questions" % (
+                    title, test.get("presentation", ""),
+                    test.get("sequence", ""),
+                    len(test.get("questions", []))))
+            self.rows.add(row)
         self.show_all()
 
     def on_edit(self, _button, test_id):
@@ -358,8 +372,8 @@ class TestEditorView(Gtk.Box):
         save.connect("clicked", self.on_save)
         form.add(save)
         self.add(gtk_widgets.scrolled(form, min_height=220))
-        self.pool_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL,
-                                spacing=4)
+        self.pool_box = Gtk.ListBox()
+        gtk_widgets.set_accessible_name(self.pool_box, "Question pool")
         self.add(Gtk.Label(label="Question pool:", xalign=0))
         self.add(gtk_widgets.scrolled(self.pool_box, min_height=140))
         add_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -385,22 +399,33 @@ class TestEditorView(Gtk.Box):
             self.pool_box.add(Gtk.Label(label="No questions yet.",
                                         xalign=0))
         for pos, question in enumerate(questions):
-            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            inner = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
             info = "Q%d: %s (%s, weight %s)" % (
                 pos + 1, question.get("text", "")[:60],
                 models.TYPE_NAMES.get(question.get("type"), ""),
                 question.get("weight", 1))
-            row.pack_start(Gtk.Label(label=info, xalign=0), True, True, 0)
+            inner.pack_start(Gtk.Label(label=info, xalign=0), True, True, 0)
             edit = Gtk.Button(label="Edit")
             edit.connect("clicked", self.on_edit_question, pos)
+            gtk_widgets.set_accessible_name(
+                edit, "Edit question %d" % (pos + 1))
             up = Gtk.Button(label="Up")
             up.connect("clicked", self.on_move, pos, -1)
+            gtk_widgets.set_accessible_name(
+                up, "Move question %d up" % (pos + 1))
             down = Gtk.Button(label="Down")
             down.connect("clicked", self.on_move, pos, 1)
+            gtk_widgets.set_accessible_name(
+                down, "Move question %d down" % (pos + 1))
             delete = Gtk.Button(label="Delete")
             delete.connect("clicked", self.on_delete_question, pos)
+            gtk_widgets.set_accessible_name(
+                delete, "Delete question %d" % (pos + 1))
             for widget in (edit, up, down, delete):
-                row.pack_start(widget, False, False, 0)
+                inner.pack_start(widget, False, False, 0)
+            row = Gtk.ListBoxRow()
+            row.add(inner)
+            gtk_widgets.set_accessible_name(row, info)
             self.pool_box.add(row)
         self.show_all()
 
@@ -752,7 +777,8 @@ class UsersView(Gtk.Box):
         self.app = app
         self.set_border_width(12)
         self.add(Gtk.Label(label="Students", xalign=0))
-        self.rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self.rows = Gtk.ListBox()
+        gtk_widgets.set_accessible_name(self.rows, "Students")
         self.add(gtk_widgets.scrolled(self.rows, min_height=180))
         add_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         self.name = Gtk.Entry()
@@ -788,18 +814,27 @@ class UsersView(Gtk.Box):
         if not students:
             self.rows.add(Gtk.Label(label="No students yet.", xalign=0))
         for name in students:
-            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-            row.pack_start(Gtk.Label(label=name, xalign=0), True, True, 0)
+            inner = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            inner.pack_start(Gtk.Label(label=name, xalign=0), True, True, 0)
             password = Gtk.Entry()
             password.set_visibility(False)
             password.set_placeholder_text("New password")
+            gtk_widgets.set_accessible_name(
+                password, "New password for %s" % name)
             set_pw = Gtk.Button(label="Set password")
             set_pw.connect("clicked", self.on_password, name, password)
+            gtk_widgets.set_accessible_name(
+                set_pw, "Set password for %s" % name)
             delete = Gtk.Button(label="Delete")
             delete.connect("clicked", self.on_delete, name)
-            row.pack_start(password, False, False, 0)
-            row.pack_start(set_pw, False, False, 0)
-            row.pack_start(delete, False, False, 0)
+            gtk_widgets.set_accessible_name(
+                delete, "Delete student %s" % name)
+            inner.pack_start(password, False, False, 0)
+            inner.pack_start(set_pw, False, False, 0)
+            inner.pack_start(delete, False, False, 0)
+            row = Gtk.ListBoxRow()
+            row.add(inner)
+            gtk_widgets.set_accessible_name(row, "Student %s" % name)
             self.rows.add(row)
         self.show_all()
 
@@ -861,7 +896,8 @@ class RecordsView(Gtk.Box):
         back.connect("clicked", lambda _b: app.show_teacher())
         top.pack_start(back, False, False, 0)
         self.add(top)
-        self.rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self.rows = Gtk.ListBox()
+        gtk_widgets.set_accessible_name(self.rows, "Records")
         self.add(gtk_widgets.scrolled(self.rows, min_height=220))
         tools = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         self.student = Gtk.Entry()
@@ -904,17 +940,25 @@ class RecordsView(Gtk.Box):
             self.rows.add(Gtk.Label(label="No records yet.", xalign=0))
         for record in records:
             earned, possible, _, _ = session.report_data(record)
-            info = "%s, %s: %d of %d points, %s" % (
-                record.get("student", ""), record.get("test_title", ""),
-                earned, possible, record.get("finished", ""))
-            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-            row.pack_start(Gtk.Label(label=info, xalign=0), True, True, 0)
+            who = "%s, %s" % (record.get("student", ""),
+                              record.get("test_title", ""))
+            info = "%s: %d of %d points, %s" % (
+                who, earned, possible, record.get("finished", ""))
+            inner = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            inner.pack_start(Gtk.Label(label=info, xalign=0), True, True, 0)
             details = Gtk.Button(label="Details")
             details.connect("clicked", self.on_details, record["id"])
+            gtk_widgets.set_accessible_name(
+                details, "Details for %s" % who)
             delete = Gtk.Button(label="Delete")
             delete.connect("clicked", self.on_delete, record["id"])
-            row.pack_start(details, False, False, 0)
-            row.pack_start(delete, False, False, 0)
+            gtk_widgets.set_accessible_name(
+                delete, "Delete record for %s" % who)
+            inner.pack_start(details, False, False, 0)
+            inner.pack_start(delete, False, False, 0)
+            row = Gtk.ListBoxRow()
+            row.add(inner)
+            gtk_widgets.set_accessible_name(row, info)
             self.rows.add(row)
         self.show_all()
 
@@ -1033,12 +1077,18 @@ def print_text_for_test(test):
 
 
 def run_print(parent, job_name, text, settings=None,
-              action=Gtk.PrintOperationAction.PRINT_DIALOG):
-    """Print plain text with Pango layout. Returns True when printed."""
+              action=Gtk.PrintOperationAction.PRINT_DIALOG,
+              export_path=None):
+    """Print plain text with Pango layout. Returns True when printed.
+
+    Exporting needs export_path: settings alone cannot drive it.
+    """
     operation = Gtk.PrintOperation()
     operation.set_job_name(job_name)
     if settings is not None:
         operation.set_print_settings(settings)
+    if export_path is not None:
+        operation.set_export_filename(export_path)
     layout_holder = {}
 
     def begin(_op, _ctx):
