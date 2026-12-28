@@ -28,9 +28,11 @@ class HomeView(Gtk.Box):
         self.resume_box = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL, spacing=4)
         self.add(self.resume_box)
+        self.resume_list = None
         self.add(Gtk.Label(label="Take a test or drill:", xalign=0))
-        self.test_list = Gtk.Box(
-            orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self.test_list = Gtk.ListBox()
+        gtk_widgets.set_accessible_name(self.test_list,
+                                        "Take a test or drill")
         scroller = gtk_widgets.scrolled(self.test_list, min_height=200)
         self.add(scroller)
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -60,31 +62,44 @@ class HomeView(Gtk.Box):
             self.who.set_text("Not logged in.")
             self.login_button.set_label("_Log in")
         open_sessions = store.student_sessions(student) if student else []
+        self.resume_list = None
         if open_sessions:
             self.resume_box.add(Gtk.Label(
                 label="Continue where you left off:", xalign=0))
+            self.resume_list = Gtk.ListBox()
+            gtk_widgets.set_accessible_name(
+                self.resume_list, "Continue where you left off")
             for sess in open_sessions:
                 done = len(sess.get("answers", {}))
                 total = len(sess.get("order", []))
-                button = Gtk.Button(
-                    label="Continue %s (%d of %d answered)" % (
-                        sess["test_title"], done, total))
+                text = "Continue %s (%d of %d answered)" % (
+                    sess["test_title"], done, total)
+                button = Gtk.Button(label=text)
                 button.connect("clicked", self.on_resume, sess["id"])
-                self.resume_box.add(button)
+                row = Gtk.ListBoxRow()
+                row.add(button)
+                gtk_widgets.set_accessible_name(row, text)
+                self.resume_list.add(row)
+            self.resume_box.add(self.resume_list)
         tests = store.list_tests()
         if not tests:
             self.test_list.add(Gtk.Label(
                 label="No tests yet. Ask your teacher to make one.",
                 xalign=0))
         for test in tests:
-            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            inner = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
             info = "%s (%s, %d questions)" % (
                 test["title"], test.get("presentation", "test"),
                 len(test.get("questions", [])))
-            row.pack_start(Gtk.Label(label=info, xalign=0), True, True, 0)
+            inner.pack_start(Gtk.Label(label=info, xalign=0), True, True, 0)
             start = Gtk.Button(label="_Start")
+            gtk_widgets.set_accessible_name(
+                start, "Start %s" % test["title"])
             start.connect("clicked", self.on_start, test["id"])
-            row.pack_start(start, False, False, 0)
+            inner.pack_start(start, False, False, 0)
+            row = Gtk.ListBoxRow()
+            row.add(inner)
+            gtk_widgets.set_accessible_name(row, info)
             self.test_list.add(row)
         self.show_all()
 

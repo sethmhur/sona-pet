@@ -96,6 +96,34 @@ class GtkCase(unittest.TestCase):
                                         "Listening: High or Low"))
         capture(self.app.window, "home")
 
+    def test_home_lists_expose_names_to_screen_reader(self):
+        self.login()
+        test = self.app.store.get_test("sample-spelling")
+        session.create(self.app.store, test, "Zed")
+        self.app.show_home()
+        pump()
+        view = self.app.current_view
+        self.assertIsInstance(view.test_list, Gtk.ListBox)
+        self.assertTrue(view.test_list.get_accessible().get_name())
+        starts = []
+        for row in view.test_list.get_children():
+            self.assertIsInstance(row, Gtk.ListBoxRow)
+            self.assertTrue(row.get_accessible().get_name())
+            start = find_button(row, "Start")
+            self.assertIsNotNone(start)
+            name = start.get_accessible().get_name()
+            self.assertTrue(name and "Start" in name)
+            starts.append(name)
+        self.assertGreater(len(starts), 1)
+        self.assertEqual(len(set(starts)), len(starts))
+        self.assertIsNotNone(view.resume_list)
+        self.assertIsInstance(view.resume_list, Gtk.ListBox)
+        self.assertTrue(view.resume_list.get_accessible().get_name())
+        rows = view.resume_list.get_children()
+        self.assertTrue(rows)
+        for row in rows:
+            self.assertIsInstance(row, Gtk.ListBoxRow)
+
     def test_answer_widgets_round_trip(self):
         choice = {"type": "choice_letter", "weight": 1,
                   "choices": ["Aye", "Bee"], "correct_index": 1}

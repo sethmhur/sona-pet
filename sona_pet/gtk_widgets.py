@@ -52,6 +52,20 @@ def scrolled(child, min_height=120):
     return view
 
 
+def set_accessible_name(widget, name):
+    """Name a widget for the screen reader. Never raises."""
+    try:
+        accessible = widget.get_accessible()
+    except Exception:
+        return
+    if accessible is None:
+        return
+    try:
+        accessible.set_name(name)
+    except Exception:
+        pass
+
+
 class AnswerWidget(Gtk.Box):
     """Answer controls for one question. get_answer may return None."""
 
